@@ -233,7 +233,7 @@ oidc_check() {
     say "oidc-agent ${version:-of unknown version} is older than $OIDC_AGENT_MIN (PKCE at the device endpoint):  $(install_hint oidc-agent)"
     return 1
   fi
-  if ! have oidc-token; then say "oidc-agent $version has no oidc-token in PATH"; return 1; fi
+  if ! have oidc-token; then say "oidc-agent $version has no oidc-token in PATH: $(install_hint oidc-agent)"; return 1; fi
   if run_limited 15 oidc-token --time=60 "$account"; then
     say "oidc-agent $version: oidc-token $account works"
   else

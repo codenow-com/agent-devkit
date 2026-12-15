@@ -25,7 +25,7 @@ The installer clones the devkit into `~/.codenow/devkit` (the newest release tag
 
 | Command | Does |
 |---|---|
-| `cn-setup` | Checks the tools, adds the CodeNOW MCP server of your tenant to Claude Code, Codex, Copilot CLI and VS Code Copilot Chat, installs the devkit skills into them and checks the kubeconfig. Asks once for the MCP URL and the kubeconfig path. Then offers the optional developer identity (below); `--skip-gateway` leaves it out, `--only-gateway` runs only it. Asks once whether you build agents with Google ADK (`--adk` runs only that step; below). |
+| `cn-setup` | Checks the tools, adds the tenant MCP server and skills to your coding assistants and offers developer identity (recommended). `--skip-gateway` skips it, `--only-gateway` runs only it. `--adk` runs only Google ADK setup. `--with-kube` adds cluster access for deployment tokens. |
 | `cn-doctor` | Reports what is there and what is missing, the developer identity included (`cn-doctor --only-gateway`: only that) and the Google ADK tools (`cn-doctor --adk`). Changes nothing. |
 | `cn-new-agent` | Starts your assistant with the `codenow-new-agent` skill: it asks what the agent does, creates its swarm and the agent from the newest template you pick (CodeNOW Agent SDK on LangChain, or Google ADK over A2A) and clones the repository. With `CN_WORKSPACE=vscode` it opens VS Code at once instead (`--here`: this terminal). |
 | `cn-sandbox` | Runs the local sandbox of the agent repository you are in: `up`, `run <pipeline>`, `logs`, `events`, `status` (with the agent's identity and the console URL), `down`, `hub` (all your sandboxes on one page). `cn-sandbox up --as-me` runs the agent as yourself (below); `cn-sandbox token [--watch]` writes your own access token; `cn-sandbox forget` removes your development instance from Workforce. |
@@ -78,6 +78,11 @@ Exit codes of `cn-wait` and `cn-call`:
    your personal-dev environment, a merge to `main` for a release to shared dev.
 
 ## Developer identity through the agent gateway
+
+For local development, accept the developer identity step and run `cn-sandbox up --as-me`.
+Setup and diagnostics skip Kubernetes even with a saved kubeconfig. For deployment tokens
+or an older template that requires `sandbox.sh ready`, use `cn-setup --with-kube` and
+`cn-doctor --with-kube` to configure and check kubectl, pinniped and the kubeconfig.
 
 Your own Keycloak access token, kept fresh by [oidc-agent](https://github.com/indigo-dc/oidc-agent), works for the
 agent gateway of your environment (models), the CodeNOW MCP server of your tenant and a local agent under your

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # cn-setup: prepare this computer for developing CodeNOW agents.
 #
-#   cn-setup           set up what is missing; asks once for the MCP URL of your tenant and the kubeconfig
+#   cn-setup           set up what is missing; asks once for the MCP URL of your tenant
+#   cn-setup --with-kube   also configure access to the deployment token
 #   cn-setup --check   only report (the same as cn-doctor)
 #   cn-setup --forget-key   remove the API key that cn-call and cn-wait use (~/.codenow/credentials)
 #   cn-setup --skip-gateway   leave out the optional step "Developer identity (agent gateway)"
@@ -9,7 +10,7 @@
 #   cn-setup --adk            run only the optional step "Google ADK tools" (with --check: only its report)
 #
 # It checks the tools, adds the CodeNOW MCP server to Claude Code, Codex and GitHub Copilot CLI, installs the
-# devkit skills into them, and checks the kubeconfig. Settings: ~/.codenow/config. It never stores a token.
+# devkit skills into them. Settings: ~/.codenow/config. It never stores a token.
 # Environment: CODENOW_MCP_URL, KUBECONFIG_FILE, CODENOW_MCP_NAME (default codenow), CODENOW_API_KEY (Copilot only).
 set -euo pipefail
 src="${BASH_SOURCE[0]}"
@@ -25,11 +26,13 @@ CN_CMD=cn-setup
 check=0
 forget=0
 gateway=ask
+kube=0
 adk=ask
 workspace=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --check) check=1; CN_CMD=cn-doctor ;;
+    --with-kube) kube=1 ;;
     --forget-key) forget=1 ;;
     --skip-gateway) gateway=skip ;;
     --only-gateway) gateway=only ;;
@@ -41,6 +44,9 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 [ "$adk" != only ] || [ "$gateway" = ask ] || cn_usage_error "$CN_CMD" "--adk runs only the Google ADK step; leave out --$gateway-gateway"
+if [ "$kube" = 1 ] && { [ "$gateway" = only ] || [ "$adk" = only ] || [ -n "$workspace" ] || [ "$forget" = 1 ]; }; then
+  cn_usage_error "$CN_CMD" "--with-kube requires a full setup or report"
+fi
 if [ -n "$workspace" ]; then
   [ "$check" = 0 ] || cn_usage_error cn-doctor "--workspace is not a report; use cn-setup --workspace"
   case "$workspace" in terminal|vscode) ;; *) cn_usage_error cn-setup "--workspace needs terminal or vscode" ;; esac
@@ -115,10 +121,6 @@ if have docker && docker compose version >/dev/null 2>&1; then
 else
   note "Docker with Compose v2 is missing (needed for the sandbox):  $(install_hint docker)"
 fi
-# kubectl reads the agent's Secret for .env; the CodeNOW kubeconfig logs in through the pinniped CLI.
-for tool in kubectl pinniped; do
-  if have "$tool"; then say "found $tool"; else note "$tool is missing (needed for .env):  $(install_hint "$tool")"; fi
-done
 # OpenSpec: every change of an agent goes through it (AGENTS.md of the agent template); the template's files need 1.17+.
 openspec_min=1.17.0
 if have openspec; then
@@ -144,7 +146,6 @@ have claude || have codex || have copilot || note "no coding assistant found: in
 
 # 2. Settings
 [ "$check" = 1 ] || ask_setting CODENOW_MCP_URL "CodeNOW MCP URL of your tenant (https://mcp-server-<tenant>.<domain>/mcp):"
-[ "$check" = 1 ] || ask_setting KUBECONFIG_FILE "path of the kubeconfig from the CodeNOW UI (Clusters > Cluster Access), empty to skip:"
 [ -n "${CODENOW_MCP_URL:-}" ] || note "no CodeNOW MCP URL set: run cn-setup"
 name="${CODENOW_MCP_NAME:-codenow}"
 
@@ -239,12 +240,19 @@ for target in "$HOME/.claude/skills" "$HOME/.codex/skills" "$HOME/.copilot/skill
 done
 [ "$check" = 1 ] || say "skills installed: $(cd "$DEVKIT_DIR/skills" && ls | tr '\n' ' ')"
 
-# 5. kubeconfig
-if [ -n "${KUBECONFIG_FILE:-}" ]; then
-  kc="${KUBECONFIG_FILE/#\~/$HOME}"
-  if [ ! -f "$kc" ]; then note "kubeconfig not found: $kc"
-  elif ! have kubectl; then note "kubectl is missing (needed to read the agent's Secret)"
-  else
+# 5. Only deployment-token users need a cluster login.
+if [ "$kube" = 1 ]; then
+  [ "$check" = 1 ] || ask_setting KUBECONFIG_FILE "path of the kubeconfig from the CodeNOW UI (Clusters > Cluster Access):"
+  for tool in kubectl pinniped; do
+    if have "$tool"; then say "found $tool"; else note "$tool is missing (deployment token):  $(install_hint "$tool")"; fi
+  done
+  kc="${KUBECONFIG_FILE:-}"
+  kc="${kc/#\~/$HOME}"
+  if [ -z "$kc" ]; then
+    note "no kubeconfig set: run cn-setup --with-kube"
+  elif [ ! -f "$kc" ]; then
+    note "kubeconfig not found: $kc"
+  elif have kubectl; then
     say "kubeconfig: checking the cluster; a browser may open for the CodeNOW login of the cluster (pinniped)"
     rc=0; run_limited 20 env KUBECONFIG="$kc" kubectl version --request-timeout=15s || rc=$?
     if [ "$rc" = 0 ]; then say "kubeconfig: ok"
@@ -286,7 +294,7 @@ done
 if [ "$check" = 1 ]; then
   [ "$gateway" = skip ] || gateway_report
 elif [ "$gateway" != skip ]; then
-  if [ -n "${CODENOW_AGW_URL:-}" ] || ask_yes "Set up your developer identity for the agent gateway (oidc-agent, optional)?"; then
+  if [ -n "${CODENOW_AGW_URL:-}" ] || ask_yes "Set up your developer identity for the agent gateway (recommended, no Kubernetes access needed)?"; then
     gateway_step
   else
     say "developer identity (agent gateway): skipped; later: cn-setup --only-gateway"

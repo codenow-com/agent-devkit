@@ -35,6 +35,37 @@ ask_setting() {  # ask_setting <name> <question>: keeps the current value; asks 
   fi
 }
 
+# Keep distro variables local and only print commands for published KIT suites.
+oidc_linux_hint() (
+  ID= VERSION_ID= VERSION_CODENAME=
+  if [ -r /etc/os-release ]; then . /etc/os-release; fi
+  oidc_repo_hint "$ID" "$VERSION_ID" "$VERSION_CODENAME"
+)
+
+oidc_repo_hint() {
+  local suite
+  case "$1:$2:$3" in
+    ubuntu:22.04:*|ubuntu:24.04:*|ubuntu:26.04:*) suite="ubuntu/$2" ;;
+    debian:*:bullseye|debian:*:bookworm|debian:*:trixie) suite="debian/$3" ;;
+    *) echo "install oidc-agent 5.2+ for your distribution: https://repo.data.kit.edu/"; return ;;
+  esac
+  cat <<EOF
+install oidc-agent 5.2+ from KIT:
+(
+  set -e
+  key=\$(mktemp)
+  trap 'rm -f "\$key"' EXIT
+  curl -fsSL https://repo.data.kit.edu/repo-data-kit-edu-key.asc -o "\$key"
+  sudo install -d -m 0755 /etc/apt/keyrings
+  sudo install -m 0644 "\$key" /etc/apt/keyrings/kit-oidc.asc
+  echo 'deb [signed-by=/etc/apt/keyrings/kit-oidc.asc] https://repo.data.kit.edu/$suite ./' | sudo tee /etc/apt/sources.list.d/kit-oidc.list
+  sudo apt-get update
+  sudo apt-get install oidc-agent
+  oidc-agent --version
+)
+EOF
+}
+
 # install_hint <tool>: the command that installs a tool on this OS (printed, never run: some need sudo).
 install_hint() {
   local os arch
@@ -68,7 +99,7 @@ install_hint() {
       copilot) echo "npm install -g @github/copilot  (needs Node.js 22+)" ;;
       node) echo "Node.js 22 LTS: https://nodejs.org/en/download (or nvm install 22)" ;;
       openspec) echo "npm install -g @fission-ai/openspec@latest  (needs Node.js 22.12+)" ;;
-      oidc-agent) echo "oidc-agent 5.2+ from http://repo.data.kit.edu (Debian and Ubuntu ship an older one)" ;;
+      oidc-agent) oidc_linux_hint ;;
       uv) echo "curl -LsSf https://astral.sh/uv/install.sh | sh  (installs into ~/.local/bin, no sudo)" ;;
       *) echo "sudo apt-get install -y $1" ;;
     esac

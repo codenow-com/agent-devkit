@@ -323,6 +323,32 @@ class DoctorTest(unittest.TestCase):
         self.assertEqual(out.returncode, 0)
         self.assertIn("not found: oidc-agent", out.stdout)
 
+    def test_linux_doctor_prints_copyable_commands_without_running_them(self):
+        script = f'''
+        . "{ROOT}/lib/common.sh"
+        . "{ROOT}/lib/sandbox_token.sh"
+        uname() {{ echo Linux; }}
+        have() {{ return 1; }}
+        oidc_linux_hint() {{ oidc_repo_hint "$DIST" "$VER" "$CODE"; }}
+        oidc_check
+        '''
+        for dist, ver, code, suite in [
+            ("ubuntu", "24.04", "noble", "ubuntu/24.04"),
+            ("ubuntu", "26.04", "resolute", "ubuntu/26.04"),
+            ("debian", "12", "bookworm", "debian/bookworm"),
+            ("unknown", "1", "unknown", None),
+        ]:
+            out = subprocess.run(["bash", "-c", script], check=True, capture_output=True, text=True,
+                                 env={"HOME": "/nonexistent", "PATH": "/usr/bin:/bin",
+                                      "DIST": dist, "VER": ver, "CODE": code})
+            self.assertIn("https://repo.data.kit.edu/", out.stdout)
+            if suite:
+                self.assertIn(f"https://repo.data.kit.edu/{suite} ./", out.stdout)
+                self.assertIn("sudo apt-get install oidc-agent", out.stdout)
+                subprocess.run(["bash", "-n"], input=out.stdout.split("\n", 1)[1], text=True, check=True)
+            else:
+                self.assertNotIn("sudo", out.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

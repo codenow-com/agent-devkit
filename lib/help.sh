@@ -94,14 +94,15 @@ NAME
     cn-doctor - report what this computer lacks for CodeNOW agents
 
 SYNOPSIS
-    cn-doctor [--skip-gateway | --only-gateway | --adk]
+    cn-doctor [--skip-gateway] [--with-kube]
+    cn-doctor --only-gateway | --adk
     cn-doctor -h | --help
 
 DESCRIPTION
-    Reports the tools (git, curl, python3, Docker with Compose, kubectl,
-    pinniped, openspec, uv, the coding assistants), the devkit version, the
+    Reports the tools (git, curl, python3, Docker with Compose, openspec,
+    uv, the coding assistants), the devkit version, the
     CodeNOW MCP server in each assistant, the devkit skills, the API key,
-    the kubeconfig, the CodeNOW Agent SDK index of pip, the indexes uv
+    the CodeNOW Agent SDK index of pip, the indexes uv
     uses (credentials masked), the size of the uv cache, the optional
     developer identity (agent gateway) and, with CN_ADK=yes, the Google ADK
     tools: adk (recommended; its version against the ADK template's pin)
@@ -110,6 +111,8 @@ DESCRIPTION
     nothing. It is the same as cn-setup --check.
 
 OPTIONS
+    --with-kube
+        Also check kubectl, pinniped and cluster access for deployment tokens.
     --skip-gateway
         Leave out the report on the developer identity (agent gateway).
     --only-gateway
@@ -421,8 +424,8 @@ NAME
     cn-setup - prepare this computer for developing CodeNOW agents
 
 SYNOPSIS
-    cn-setup [--skip-gateway | --only-gateway | --adk]
-    cn-setup --check [--skip-gateway | --only-gateway | --adk]
+    cn-setup [--check] [--skip-gateway] [--with-kube]
+    cn-setup [--check] --only-gateway | --adk
     cn-setup --forget-key
     cn-setup --workspace terminal | vscode
     cn-setup -h | --help
@@ -430,9 +433,9 @@ SYNOPSIS
 DESCRIPTION
     Checks the tools, adds the CodeNOW MCP server of your tenant to Claude
     Code, Codex, Copilot CLI and VS Code Copilot Chat, installs the devkit
-    skills into them and checks the kubeconfig and the CodeNOW Agent SDK
-    index of pip. Asks once for the MCP URL and the kubeconfig path, then
-    offers the optional developer identity (agent gateway, oidc-agent)
+    skills into them and checks the CodeNOW Agent SDK index of pip.
+    Asks once for the MCP URL, then offers the recommended developer
+    identity (agent gateway, oidc-agent)
     and the Workforce (observer) URL for local agents. Without uv it
     offers  brew install uv  on macOS (on Linux it prints the installer
     command); then it offers cn-warm and asks once "Do you build agents
@@ -447,6 +450,9 @@ DESCRIPTION
 OPTIONS
     --check
         Only report, change nothing (the same as cn-doctor).
+    --with-kube
+        Also configure and check cluster access for deployment tokens.
+        Developer identity needs no kubectl, pinniped or kubeconfig.
     --forget-key
         Remove the API key that cn-call and cn-wait use, then exit.
     --skip-gateway

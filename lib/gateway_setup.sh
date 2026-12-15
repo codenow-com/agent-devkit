@@ -164,7 +164,7 @@ gw_oidc_agent() {
   fi
   version="$(oidc-agent --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true)"
   if [ -z "$version" ] || [ "$(printf '%s\n%s\n' "$OIDC_AGENT_MIN" "$version" | sort -V | head -n 1)" != "$OIDC_AGENT_MIN" ]; then
-    note "oidc-agent ${version:-of unknown version} is older than $OIDC_AGENT_MIN (PKCE): update it ($hint)"
+    note "oidc-agent ${version:-of unknown version} is older than $OIDC_AGENT_MIN (PKCE): update it: $hint"
     return 1
   fi
   say "found oidc-agent $version"
