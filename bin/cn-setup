@@ -21,6 +21,7 @@ cn_help_any cn-setup "$@"
 . "$DEVKIT_DIR/lib/sandbox_token.sh"
 . "$DEVKIT_DIR/lib/gateway_setup.sh"
 . "$DEVKIT_DIR/lib/uv_env.sh"
+. "$DEVKIT_DIR/lib/template_git.sh"
 . "$DEVKIT_DIR/lib/adk_tools.sh"
 CN_CMD=cn-setup
 check=0
@@ -179,11 +180,38 @@ fi
 has_url() { [ -f "$1" ] && grep -qF "$CODENOW_MCP_URL" "$1"; }
 if [ -n "${CODENOW_MCP_URL:-}" ]; then
   if have claude; then
-    if has_url "$HOME/.claude.json"; then say "Claude Code: CodeNOW MCP ok"
+    claude_add=(claude mcp add --transport http --scope user)
+    static_oauth=0
+    # This endpoint rejects dynamic registration. Its public client has a fixed localhost callback.
+    case "$CODENOW_MCP_URL" in
+      https://mcp-server-demo-tenant.stxcn.codenow.com/mcp|https://mcp-server-demo-tenant.stxcn.codenow.com/mcp/)
+        static_oauth=1
+        claude_add+=(--client-id codenow-api-mcp --callback-port 8080) ;;
+    esac
+    claude_add+=("$name" "$CODENOW_MCP_URL")
+    printf -v add_hint '%q ' "${claude_add[@]}"
+    if has_url "$HOME/.claude.json"; then
+      if [ "$static_oauth" = 1 ] && python3 -I - "$HOME/.claude.json" "$name" "$CODENOW_MCP_URL" <<'PY'
+import json, sys
+try:
+    with open(sys.argv[1]) as f:
+        entry = json.load(f).get("mcpServers", {}).get(sys.argv[2], {})
+    oauth = entry.get("oauth") or {}
+    needs_fix = not oauth.get("clientId") or (oauth.get("clientId") == "codenow-api-mcp"
+                                             and str(oauth.get("callbackPort")) != "8080")
+    sys.exit(not (entry.get("url") == sys.argv[3] and not entry.get("headers")
+                  and not entry.get("headersHelper") and needs_fix))
+except (OSError, ValueError, AttributeError):
+    sys.exit(1)
+PY
+      then
+        note "Claude Code: $name needs a registered OAuth client. Exit Claude Code, then run:"
+        printf 'claude mcp remove %q --scope user\n%s\n' "$name" "$add_hint"
+      else say "Claude Code: CodeNOW MCP ok"; fi
     elif [ "$check" = 1 ]; then note "Claude Code: CodeNOW MCP missing"
-    elif claude mcp add --transport http --scope user "$name" "$CODENOW_MCP_URL" >/dev/null 2>&1; then
+    elif "${claude_add[@]}" >/dev/null 2>&1; then
       say "Claude Code: added MCP server $name; it asks for the CodeNOW login on first use"
-    else note "Claude Code: adding the MCP server failed; try: claude mcp add --transport http --scope user $name $CODENOW_MCP_URL"; fi
+    else note "Claude Code: adding the MCP server failed; try: $add_hint"; fi
   fi
   # Codex and Copilot CLI cannot use the CodeNOW login (the tenant refuses their dynamic client registration), so
   # they send an API key header. Codex reads the key from the CODENOW_API_KEY variable at start; the file keeps no key.
@@ -304,6 +332,7 @@ fi
 
 # 8. The uv cache (optional): the dependencies of the newest agent templates, so a new agent's .venv needs no download.
 if [ "$check" = 1 ]; then
+  template_git_report
   have uv && say "uv cache: $(cn_uv_cache_size) in $(uv cache dir 2>/dev/null) (cn-warm fills it)"
 elif have uv && ask_yes "Download the dependencies of the agent templates into the uv cache now (cn-warm, about a minute)?"; then
   bash "$DEVKIT_DIR/bin/cn-warm" || note "cn-warm did not cache every template (run cn-warm again later)"

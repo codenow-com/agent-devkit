@@ -273,7 +273,8 @@ class DoctorAdkTest(AdkCase):
     def test_full_doctor_follows_cn_adk(self):
         out = self.doctor("--skip-gateway")
         self.assertIn("Google ADK tools: not set up (cn-setup asks once; cn-setup --adk)", out.stdout)
-        self.assertNotIn("ls-remote", self.log("git.log"))
+        self.assertNotIn("ls-remote --tags", self.log("git.log"))
+        self.assertNotIn("clone", self.log("git.log"))
         (self.home / ".codenow").mkdir(exist_ok=True)
         (self.home / ".codenow" / "config").write_text("CN_ADK=no\n")
         out = self.doctor("--skip-gateway")

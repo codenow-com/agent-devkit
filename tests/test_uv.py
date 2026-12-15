@@ -170,6 +170,42 @@ class FakeToolsCase(unittest.TestCase):
 
 
 class WarmTest(FakeToolsCase):
+    def test_doctor_checks_each_template_without_prompting_or_cloning(self):
+        write_exe(self.bin / "git", '''#!/bin/bash
+[ "$1" = ls-remote ] || exit 1
+echo "$GIT_TERMINAL_PROMPT $GCM_INTERACTIVE $GIT_ASKPASS $*" >> "$FAKE_STATE/probes"
+case "$*" in *adk-based*) echo private-error >&2; exit 128 ;; esac
+''')
+        out = self.run_cn("cn-doctor", "--skip-gateway")
+        probes = self.log("probes").splitlines()
+        self.assertEqual(len(probes), 2)
+        self.assertTrue(all(p.startswith("0 never /bin/false ls-remote -- ") for p in probes))
+        self.assertIn("SDK template readable without prompting", out.stdout)
+        self.assertIn("cannot read Google ADK template", out.stdout)
+        self.assertIn("demo-tenant-adk-based-agent.git HEAD", out.stdout)
+        self.assertNotIn("private-error", out.stdout + out.stderr)
+
+    def test_doctor_keeps_custom_credentials_private_and_strips_ref(self):
+        write_exe(self.bin / "git", '''#!/bin/bash
+[ "$1" = ls-remote ] || exit 1
+echo "$*" > "$FAKE_STATE/probe"
+echo "$*" >&2
+exit 128
+''')
+        url = "https://user:private-password@git.example/a.git"
+        out = self.run_cn("cn-doctor", "--skip-gateway", env={**self.env, "CN_WARM_REPOS": url + "#v2"})
+        self.assertEqual(self.log("probe").strip(), f"ls-remote -- {url} HEAD")
+        self.assertNotIn("private-password", out.stdout + out.stderr)
+        self.assertNotIn("gitlab.cloud.codenow.com", out.stdout)
+
+    def test_clone_failure_prints_cache_instructions_once(self):
+        write_exe(self.bin / "git", '#!/bin/bash\necho private-error >&2\nexit 128\n')
+        out = self.run_cn("cn-warm")
+        self.assertEqual(out.returncode, 1)
+        self.assertEqual(out.stdout.count("cache --timeout=28800"), 1)
+        self.assertIn("2 template(s) not cached", out.stdout)
+        self.assertNotIn("private-error", out.stdout + out.stderr)
+
     def test_newest_tag_cached_and_checked_offline(self):
         env = {**self.env, "CN_WARM_REPOS": "https://git.example/a/tmpl.git https://git.example/b/pinned.git#v0.1"}
         out = self.run_cn("cn-warm", env=env)

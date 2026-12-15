@@ -102,6 +102,7 @@ DESCRIPTION
     Reports the tools (git, curl, python3, Docker with Compose, openspec,
     uv, the coding assistants), the devkit version, the
     CodeNOW MCP server in each assistant, the devkit skills, the API key,
+    non-interactive Git access to the cn-warm templates (CN_WARM_REPOS),
     the CodeNOW Agent SDK index of pip, the indexes uv
     uses (credentials masked), the size of the uv cache, the optional
     developer identity (agent gateway) and, with CN_ADK=yes, the Google ADK
@@ -684,7 +685,8 @@ DESCRIPTION
     that the same pins install again with UV_OFFLINE=1. It prints the
     time per template and the cache size. The credentials in pip.conf
     are never printed or written to a file. Run it again after a new
-    template version.
+    template version. Git cannot prompt for credentials. Run cn-doctor
+    to check template access and see sign-in instructions if access fails.
 
 OPTIONS
     -h, --help
