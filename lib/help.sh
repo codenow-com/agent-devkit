@@ -166,8 +166,10 @@ DESCRIPTION
     First it settles where you work on the agent, stored as CN_WORKSPACE
     (cn-setup --workspace terminal|vscode); the skill asks once when it is
     not set.
-    terminal: every step and /start go on in this session; `code' is
-        never run.
+    terminal: after cloning in Claude Code, type /exit when prompted.
+        A new session starts in the clone with /start, so project skills
+        such as /build-agent are available. Codex and Copilot CLI stay
+        in their session.
     vscode: the whole flow moves to VS Code at once. With CN_WORKSPACE=
         vscode this command starts no assistant here. It writes the
         one-shot task "CodeNOW: new agent" (runOn folderOpen) into
@@ -465,7 +467,7 @@ OPTIONS
         --check: only its report). Needs uv.
     --workspace terminal | vscode
         Save CN_WORKSPACE in ~/.codenow/config, then exit: where
-        cn-new-agent runs (terminal: in the same session; vscode: it
+        cn-new-agent runs (terminal: in the same terminal; vscode: it
         opens VS Code at once and the flow goes on in its chat). The
         codenow-new-agent skill asks once and runs this.
     -h, --help

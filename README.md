@@ -50,7 +50,7 @@ Exit codes of `cn-wait` and `cn-call`:
 1. `cn-setup` once per computer.
 2. `cn-new-agent` first settles where you work on the agent, in this terminal or in VS Code (asked once, stored as
    `CN_WORKSPACE` in `~/.codenow/config`; change it with `cn-setup --workspace terminal|vscode`).
-   - Terminal: all steps go on in the same session; `code` is never run, only printed as a hint at the end.
+   - Terminal: stay in this terminal. In Claude Code, type `/exit` when prompted after cloning.
    - VS Code: the switch happens at once, before any question about the agent. `cn-new-agent` writes a one-shot
      task "CodeNOW: new agent" (runs when the folder opens) into `.vscode/tasks.json`, runs `code .` in the current
      folder and stops. In the window that opens, the task starts your assistant (Claude Code CLI, Codex or Copilot
@@ -67,10 +67,12 @@ Exit codes of `cn-wait` and `cn-call`:
      nothing about the workspace and runs every step there.
 
    It creates the agent and clones it.
-3. The agent repository's `start` skill (`/start`) goes on. Terminal, and Claude Code inside VS Code: in the same
-   session, with the clone as the working folder. Copilot Chat in VS Code: the clone opens in a new VS Code window,
+3. Claude Code CLI: after `/exit`, `cn-new-agent` starts a fresh Claude session in the clone with `/start`,
+   so project commands such as `/build-agent` are available. If you invoked `/codenow-new-agent` directly,
+   exit, `cd` into the clone and run `claude /start` yourself. Codex and Copilot CLI continue in their session.
+   Copilot Chat in VS Code: the clone opens in a new VS Code window,
    and you type `/start` in its chat, because only that window has the repository's skills. When the developer identity is
-   set up (`cn-setup --only-gateway`), `/start` runs the local sandbox with `cn-sandbox up --as-me`. It sets up
+   set up (`cn-setup --only-gateway`), `cn-sandbox up` uses it by default. `/start` sets up
    your personal-dev environment, the CI triggers, the first release and the deployment with the agent's service
    account, and the local sandbox; for Google ADK (template 1.1.0 or newer) also a check of the deployed agent's
    A2A card.

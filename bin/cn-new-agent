@@ -59,7 +59,7 @@ if [ "$here" = 0 ] && [ "$inside_vscode" = 0 ] && [ "${CN_WORKSPACE:-}" = vscode
   autostart=0
   if [ "${CN_VSCODE_AUTOSTART:-on}" != off ] && have python3 && pick_assistant; then
     case "$with" in
-      claude) set -- claude "$slash" ;;
+      claude) set -- bash "$lib/claude_new_agent.sh" "$slash" ;;
       codex) set -- codex "$prompt" ;;
       copilot) set -- copilot -i "$prompt" ;;
       *) set -- ;;
@@ -87,7 +87,7 @@ pick_assistant || {
 }
 say "starting $with in $folder"
 case "$with" in
-  claude) exec claude "$slash" ;;
+  claude) exec bash "$lib/claude_new_agent.sh" "$slash" ;;
   codex) exec codex "$prompt" ;;
   copilot) exec copilot -i "$prompt" ;;
   *) die "unknown assistant: $with (claude, codex or copilot)" ;;

@@ -125,6 +125,17 @@ class TokenTest(unittest.TestCase):
         self.assertFalse(self.token.exists())
         self.assertIn("sandbox.sh up file=", (self.state / "sandbox.log").read_text())
 
+    def test_run_and_chat_recover_the_developer_token_path(self):
+        repo = self.repo("CN_IDENTITY_PROVIDER=developer\n")
+        for cmd in ("run", "chat"):
+            out = self.run_cn(cmd, "hello", cwd=repo)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            self.assertIn(f"sandbox.sh {cmd} hello file={self.token}", (self.state / "sandbox.log").read_text())
+        (repo / ".env").write_text("CN_IDENTITY_PROVIDER=legacy-refresh-token\n")
+        out = self.run_cn("run", "hello", cwd=repo)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual((self.state / "sandbox.log").read_text().splitlines()[-1], "sandbox.sh run hello file=")
+
     def test_other_token_commands_go_to_the_sandbox(self):
         repo = self.repo("")
         out = self.run_cn("token", "person", "alice", cwd=repo)

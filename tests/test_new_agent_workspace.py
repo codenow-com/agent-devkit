@@ -134,7 +134,38 @@ class NewAgentShortcutTest(unittest.TestCase):
         self.assertEqual(task["presentation"], {"reveal": "always", "focus": True, "panel": "dedicated"})
         helper = str(ROOT / "lib" / "vscode_task.py")
         self.assertEqual(task["command"], f"python3 -I {helper} remove {self.home} --created-file --created-dir; "
-                                          "exec claude /codenow-new-agent")
+                                          f"exec bash {ROOT}/lib/claude_new_agent.sh /codenow-new-agent")
+
+    def test_claude_restarts_in_the_clone_only_after_exit(self):
+        repo = self.tmp / "agent with spaces"
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        for skill in ("start", "build-agent"):
+            path = repo / ".claude" / "skills" / skill
+            path.mkdir(parents=True)
+            (path / "SKILL.md").touch()
+        (self.bin / "claude").write_text(FAKE + '''
+if [ -n "${CN_NEW_AGENT_HANDOFF:-}" ]; then
+  cd "$REPO" && pwd -P > "$CN_NEW_AGENT_HANDOFF"
+  echo "$CN_NEW_AGENT_HANDOFF" > "$HOME/marker"
+else
+  test -f .claude/skills/build-agent/SKILL.md || exit 10
+fi
+''')
+        out = self.run_new_agent("--here", REPO=str(repo))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        first, second = self.calls()
+        self.assertIn("/codenow-new-agent --here", first)
+        self.assertTrue(second.startswith("claude /start "))
+        self.assertTrue(second.endswith(f"| {repo} | here="))
+        self.assertFalse(pathlib.Path((self.home / "marker").read_text().strip()).exists())
+
+    def test_claude_does_not_restart_on_failure_or_invalid_target(self):
+        for status in (0, 7):
+            self.log.write_text("")
+            (self.bin / "claude").write_text(FAKE + f'pwd > "$CN_NEW_AGENT_HANDOFF"\nexit {status}\n')
+            out = self.run_new_agent()
+            self.assertEqual(out.returncode, status or 1)
+            self.assertEqual(len(self.calls()), 1)
 
     def test_the_task_command_removes_itself_and_starts_the_assistant(self):
         self.workspace("vscode")
@@ -368,10 +399,11 @@ class SkillTextTest(unittest.TestCase):
         self.assertIn("Run `code <agent name>` as the last action", copilot)
         self.assertIn("new window", copilot)
         self.assertIn("type /start", copilot)
-        self.assertIn("in this same session", claude)
-        self.assertIn("working folder for every command", claude)
-        self.assertIn("do not open a new window", claude)
-        self.assertIn("Only when the user asks", claude)
+        self.assertIn("integrated terminal", claude)
+        self.assertIn("fresh chat", claude)
+        self.assertIn("CN_NEW_AGENT_HANDOFF", terminal)
+        self.assertIn("`/exit`", terminal)
+        self.assertIn("claude /start", terminal)
         self.assertIn("Never run `code`", terminal)
         self.assertNotIn("Run `code", terminal)
         self.assertIn("print only the hint\n`code <agent name>`", terminal)
@@ -384,7 +416,7 @@ class SkillTextTest(unittest.TestCase):
         self.assertIn("`cn-sandbox up`", terminal)
         self.assertIn("`cn-sandbox status`", terminal)
         self.assertIn("`cn-sandbox up --as-me`", terminal)
-        self.assertLess(terminal.index("CODENOW_WORKFORCE_URL"), terminal.index("start/SKILL.md"))
+        self.assertLess(terminal.index("CODENOW_WORKFORCE_URL"), terminal.index(".agents/skills/start/SKILL.md"))
 
 
 if __name__ == "__main__":

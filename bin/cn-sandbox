@@ -145,6 +145,15 @@ case "${1:-}" in
     if [ "$rc" != 0 ] && developer_mode; then token_share_stop "$(token_file_path "$env_file")" "$root"; fi
     [ "$rc" != 0 ] || { say "console: $(asme_console "$root") (log in on localhost, not on 127.0.0.1)"; hub_for_up; }
     exit "$rc" ;;
+  run|chat)
+    # Each invocation is a new process; up's exports do not survive it.
+    if developer_mode; then
+      load_config
+      CN_IDENTITY_TOKEN_FILE="$(token_file_path "$env_file")"
+      export CN_IDENTITY_TOKEN_FILE
+      asme_predeploy_env
+    fi
+    exec bash sandbox/sandbox.sh "$@" ;;
   status)
     load_config
     asme_identity "$root" "$env_file"

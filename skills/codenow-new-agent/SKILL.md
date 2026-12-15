@@ -38,7 +38,7 @@ Settle this first, before step 0 and before any question about the agent.
    `cn-setup --workspace vscode` (it writes only that line). If you cannot run a command, give the user that one
    command.
 
-- `terminal`: never run `code` during the flow. Steps 0 to 5 go on in this session.
+- `terminal`: never run `code` during the flow. After cloning, follow the session handoff in step 5.
 - `vscode` in a terminal assistant (Claude Code CLI, Codex, Copilot CLI) outside VS Code: switch now. Do not do step 0
   and do not ask any question about the agent here. Check that the `code` command exists (`command -v code`).
   - When it does not exist, tell the user only this and stop: "The `code` command is not on your PATH. In VS Code,
@@ -120,15 +120,23 @@ VS Code window: open Copilot Chat in Interactive mode and type /start." Do not r
 
 ### Inside VS Code, Claude Code
 
-Go on as in the workspace `terminal` below, in this same session: run the start skill with the cloned repository as
-the working folder for every command. Do not run `code` and do not open a new window. Only when the user asks, open the
-clone in this window (`code -r <agent name>`) as the last action: VS Code then reloads the window and this chat ends.
-At the end, instead of the `code <agent name>` hint, tell the user to open the folder `<agent name>` in VS Code for
-daily work; there the repository's skills are commands.
+In the integrated terminal follow the Claude Code handoff below. In the Claude Code extension, tell the user
+to open the cloned folder in VS Code and start a fresh chat there with `/start`. Stop here.
 
 ### Workspace `terminal`
 
-Never run `code`. Do not ask the user to open a new session.
+Never run `code`. In Claude Code, after a successful clone with a `.claude/skills/start/SKILL.md` file,
+start a fresh project session. A shell `cd` alone does not load project commands like `/build-agent`.
+
+1. In the cloned repository, run `if [ -n "${CN_NEW_AGENT_HANDOFF:-}" ]; then pwd -P > "$CN_NEW_AGENT_HANDOFF" && echo queued; else echo manual; fi`.
+   Only queue the repository cloned in step 4. Never start a nested Claude process.
+2. If it printed `queued`, tell the user the clone's absolute path and ask them to type `/exit` now.
+   The launcher will open Claude Code in the clone and run `/start` in the same terminal. Stop here.
+3. If it printed `manual` or writing failed (e.g. direct `/codenow-new-agent`), tell the user to type `/exit`
+   and give them `cd '<absolute clone path>' && claude /start` with the actual shell-quoted path. Stop here.
+
+Do not run `/start` or suggest `/build-agent` in the parent session. For Codex, Copilot CLI or a legacy
+template without a start skill, continue below.
 
 At the start skill's sandbox step, let the devkit choose the identity with `cn-sandbox up`. If the user
 explicitly wants their own identity, use `cn-sandbox up --as-me` so an authentication failure stops the run.
