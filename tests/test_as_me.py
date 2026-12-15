@@ -278,6 +278,16 @@ class AsMeTest(unittest.TestCase):
         self.assertIn("cn-setup --only-gateway", out.stderr)
         self.assertFalse((self.repo / ".env").exists())
 
+    def test_default_identity_without_observer(self):
+        self.settings(f"CODENOW_AGW_CLIENT_ID={CLIENT}\n")
+        out = self.run_cn("up")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(self.mode(), "as you (default)")
+        self.assertIn("CN_IDENTITY_PROVIDER=developer", self.env_file())
+        self.assertNotIn("WORKFORCE_", self.env_file())
+        (self.state / "agent.log").write_text(DEV_LOG.splitlines()[0] + "\n")
+        self.assertIn("mode: as you (default)", self.run_cn("status").stdout)
+
     def test_a_missing_workforce_url_leaves_the_workforce_lines_out(self):
         self.settings(f"CODENOW_AGW_CLIENT_ID={CLIENT}\n")
         out = self.run_cn("up", "--as-me")

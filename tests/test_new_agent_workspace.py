@@ -377,9 +377,12 @@ class SkillTextTest(unittest.TestCase):
         self.assertIn("print only the hint\n`code <agent name>`", terminal)
         self.assertIn("SKILL.md", terminal)                     # the start skill goes on in this session
 
-    def test_step_5_tells_start_when_the_developer_identity_is_ready(self):
+    def test_step_5_defers_identity_to_the_devkit(self):
         terminal = self.section("### Workspace `terminal`", None)
-        self.assertIn("`CODENOW_AGW_CLIENT_ID` and `CODENOW_WORKFORCE_URL`", terminal)
+        self.assertNotIn("CODENOW_AGW_CLIENT_ID", terminal)
+        self.assertIn("Workforce is optional", terminal)
+        self.assertIn("`cn-sandbox up`", terminal)
+        self.assertIn("`cn-sandbox status`", terminal)
         self.assertIn("`cn-sandbox up --as-me`", terminal)
         self.assertLess(terminal.index("CODENOW_WORKFORCE_URL"), terminal.index("start/SKILL.md"))
 

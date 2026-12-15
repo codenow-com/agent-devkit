@@ -130,11 +130,12 @@ daily work; there the repository's skills are commands.
 
 Never run `code`. Do not ask the user to open a new session.
 
-Before the start skill, read `CODENOW_AGW_CLIENT_ID` and `CODENOW_WORKFORCE_URL` from `~/.codenow/config`. When both
-are set, the developer identity is ready: tell the start skill so, and where it starts the local sandbox, use
-`cn-sandbox up --as-me` (the local agent runs as the user and appears in Workforce as
-`--under-development-- <agent name>`). When one is missing, the sandbox starts with `cn-sandbox up`; mention that
-`cn-setup --only-gateway` sets up the developer identity.
+At the start skill's sandbox step, let the devkit choose the identity with `cn-sandbox up`. If the user
+explicitly wants their own identity, use `cn-sandbox up --as-me` so an authentication failure stops the run.
+Report the actual identity from `cn-sandbox status` after startup, or the devkit's reason if startup fails.
+Workforce is optional. Even with older start skills, ignore any two-setting readiness check: a missing
+`CODENOW_WORKFORCE_URL` only affects visibility in the observer. Never infer a deployment-token run from it,
+ask for an observer, or repeat gateway setup just because it is absent.
 
 Read
 `<agent name>/.claude/skills/start/SKILL.md` (Codex and Copilot:
