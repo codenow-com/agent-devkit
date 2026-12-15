@@ -48,13 +48,20 @@ gw_tenant() {
 
 # gw_issuer_from_mcp: the first authorization server of the MCP server's OAuth protected-resource metadata.
 gw_issuer_from_mcp() {
-  local origin
+  local origin metadata
   origin="$(printf '%s' "${CODENOW_MCP_URL:-}" | sed -E 's#^(https?://[^/]+).*#\1#')"
   [ -n "$origin" ] || return 1
-  curl -fsS --max-time 10 "$origin/.well-known/oauth-protected-resource" 2>/dev/null | python3 -I -c '
+  metadata="$(curl -fsS --max-time 10 "$origin/.well-known/oauth-protected-resource")" || return 1
+  python3 -I -c '
 import json, sys
-servers = json.load(sys.stdin).get("authorization_servers") or []
-print(servers[0] if servers and isinstance(servers[0], str) else "")'
+try:
+    data = json.load(sys.stdin)
+except ValueError:
+    sys.exit("MCP metadata: empty or invalid JSON.")
+servers = data.get("authorization_servers") if isinstance(data, dict) else None
+if not isinstance(servers, list) or not servers or not isinstance(servers[0], str) or not servers[0].strip():
+    sys.exit("MCP metadata: missing or invalid authorization_servers.")
+print(servers[0].strip())' <<<"$metadata"
 }
 
 # gw_from_token: an existing oidc-agent account already knows the values: the token's iss (issuer), azp (client) and
@@ -101,8 +108,12 @@ gw_values() {
     fi
   fi
   if [ -z "${CODENOW_IAM_ISSUER:-}" ] && [ -n "${CODENOW_MCP_URL:-}" ]; then
-    found="$(gw_issuer_from_mcp || true)"
-    [ -z "$found" ] || say "IAM issuer from the MCP server's metadata: $found"
+    if found="$(gw_issuer_from_mcp)" && gw_url_ok "$found"; then
+      say "IAM issuer from the MCP server's metadata: $found"
+    else
+      found=""
+      say "Could not detect the IAM issuer from MCP. Enter the full realm URL from your tenant admin."
+    fi
   fi
   ask_default CODENOW_IAM_ISSUER "IAM issuer (https://<iam host>/auth/realms/<realm>):" "$found"
   tenant="$(gw_tenant)"

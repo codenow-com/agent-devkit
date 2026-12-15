@@ -139,6 +139,38 @@ class GatewayStepTest(unittest.TestCase):
         self.assertNotIn("SECRETSIG", text)
         self.assertNotIn(PASSWORD, text)
 
+    def test_empty_metadata(self):
+        self.check_manual_issuer("", "invalid JSON")
+
+    def test_html_metadata(self):
+        self.check_manual_issuer("<html>private</html>", "invalid JSON")
+
+    def test_invalid_metadata_shape(self):
+        self.check_manual_issuer('{"authorization_servers":"bad"}', "invalid authorization_servers")
+
+    def test_metadata_timeout(self):
+        self.check_manual_issuer("timeout", "curl: (28)")
+
+    def check_manual_issuer(self, reply, reason):
+        curl = self.bin / "curl"
+        curl.write_text('''#!/bin/bash
+case "$*" in
+  *oauth-protected-resource*)
+    if [ "$REPLY" = timeout ]; then echo "curl: (28) timeout" >&2; exit 28; fi
+    printf '%s' "$REPLY" ;;
+  *) exec /usr/bin/curl "$@" ;;
+esac
+''')
+        curl.chmod(0o755)
+        out = self.run_setup("--only-gateway", REPLY=reply,
+                             answers=f"{ISSUER}\n{CLIENT}\ny\ny\ny\n{PASSWORD}\n")
+        self.assertIn(reason, out.stderr)
+        self.assertNotIn("Traceback", out.stderr)
+        self.assertNotIn("<html>", out.stdout + out.stderr)
+        self.assertIn("Enter the full realm URL", out.stdout)
+        self.assertIn(f"CODENOW_IAM_ISSUER={ISSUER}", self.config())
+        self.assertIn("developer identity: all good", out.stdout)
+
     def test_a_second_run_changes_nothing_and_asks_nothing(self):
         self.first_run()
         before = (self.home / ".config" / "oidc-agent" / "custom_parameters.config").read_text()
